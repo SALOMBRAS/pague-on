@@ -247,21 +247,21 @@ def prepare_repo(repo, force, name, email, empty=False):
                  "verificado na sua conta GitHub (ou o noreply do GitHub).")
     print(f"Autor dos commits: {cfg_email}  (precisa estar verificado no GitHub)")
 
-    if empty:  # projeto real: nao cria nenhum arquivo
+    if empty or force:  # projeto real: sem arquivo-marcador
         return
     with open(os.path.join(repo, MARKER), "w") as f:
         f.write("Repositorio gerado por graph_greener.py\n")
     git(repo, "add", MARKER)
 
 
-def make_commits(rng, repo, total, empty=False):
+def make_commits(rng, repo, total, empty=False, data_file=DATA_FILE):
     stamps = []
     for d, n in sorted(total.items()):
         if n:
             stamps.extend(times_for_day(rng, d, n))
     stamps.sort()
 
-    data_path = os.path.join(repo, DATA_FILE)
+    data_path = os.path.join(repo, data_file)
     env = os.environ.copy()
     width = len(str(len(stamps)))
     for i, ts in enumerate(stamps, 1):
@@ -274,7 +274,7 @@ def make_commits(rng, repo, total, empty=False):
         else:
             with open(data_path, "a") as f:
                 f.write(f"{git_date}\n")
-            git(repo, "add", DATA_FILE)
+            git(repo, "add", data_file)
             git(repo, "commit", "-q", "-m", f"update {ts:%Y-%m-%d}", env=env)
         if i % 50 == 0 or i == len(stamps):
             print(f"  [{i:>{width}}/{len(stamps)}] {git_date}")
@@ -302,6 +302,8 @@ def main():
                    metavar=("INICIO", "FIM", "QTD"),
                    help="volume customizado (AAAA-MM-DD AAAA-MM-DD N); pode repetir. "
                         "Se usado, substitui os 4 volumes padrao")
+    p.add_argument("--data-file", default=DATA_FILE,
+                   help="arquivo que recebe uma linha por commit (default: data.txt)")
     p.add_argument("--empty", action="store_true",
                    help="commits vazios (--allow-empty), sem criar arquivos; "
                         "para usar em um projeto real junto com --force")
@@ -332,7 +334,7 @@ def main():
     repo = os.path.abspath(args.repo)
     print(f"\nRepositorio: {repo}")
     prepare_repo(repo, args.force, args.name, args.email, args.empty)
-    make_commits(rng, repo, total, args.empty)
+    make_commits(rng, repo, total, args.empty, args.data_file)
     print(f"\n{sum(total.values())} commits criados.")
 
     if args.push:
